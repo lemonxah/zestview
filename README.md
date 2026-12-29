@@ -89,3 +89,7 @@ If the distribution has an older libheif, add `--features embedded-libheif`. Tha
 `--no-default-features` leaves out camera RAW and its decoder [rawler](https://github.com/dnglab/dnglab), which has the LGPL-2.1 license.
 
 `just test` runs the tests. The drawing tests are skipped if there is no GPU driver. With `ZESTVIEW_REQUIRE_GPU=1` they fail instead.
+
+## License
+
+[MIT](LICENSE). The camera RAW decoder rawler, which is part of the default build, has the LGPL-2.1 license.
