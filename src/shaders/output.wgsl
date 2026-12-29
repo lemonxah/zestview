@@ -20,17 +20,6 @@ fn vs(@builtin(vertex_index) i: u32) -> VsOut {
     return out;
 }
 
-fn tonemap_sdr(rgb: vec3<f32>) -> vec3<f32> {
-    let c = max(rgb, vec3<f32>(0.0));
-    let peak = max(max(c.r, c.g), c.b);
-    let knee = 0.8;
-    if peak <= knee {
-        return c;
-    }
-    let mapped = knee + (1.0 - knee) * (1.0 - exp(-(peak - knee) / (1.0 - knee)));
-    return c * (mapped / peak);
-}
-
 fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     let low = c * 12.92;
     let high = 1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055;
@@ -65,7 +54,7 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
             return vec4<f32>(nits_to_pq(wide * output.reference_white), 1.0);
         }
         default: {
-            let sdr = clamp(tonemap_sdr(rgb), vec3<f32>(0.0), vec3<f32>(1.0));
+            let sdr = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
             if output.encode_srgb == 1u {
                 return vec4<f32>(linear_to_srgb(sdr), 1.0);
             }

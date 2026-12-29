@@ -1,0 +1,14 @@
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+export APPDIR="${APPDIR:-$HERE}"
+
+missing() {
+    [ -n "$(LD_PRELOAD="$1" sh -c : 2>&1)" ]
+}
+
+for dir in "$APPDIR"/usr/lib/fallback/*; do
+    missing "${dir##*/}" || continue
+    export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$dir"
+done
+
+exec "$APPDIR/usr/bin/zestview" "$@"

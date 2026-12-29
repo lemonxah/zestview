@@ -2,10 +2,13 @@ struct Params {
     gamut: mat3x3<f32>,
     transfer: u32,
     reference_white: f32,
+    scale: f32,
+    premultiplied: u32,
 };
 
-@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(0) var src: texture_2d<SAMPLE>;
 @group(0) @binding(1) var<uniform> params: Params;
+@group(0) @binding(2) var curve: texture_2d<f32>;
 
 struct VsOut {
     @builtin(position) pos: vec4<f32>,
@@ -49,9 +52,27 @@ fn hlg_to_nits(e: vec3<f32>) -> vec3<f32> {
     return 1000.0 * pow(max(luma, 1e-6), 0.2) * scene;
 }
 
+fn apply_curve(e: vec3<f32>) -> vec3<f32> {
+    let last = i32(textureDimensions(curve).x) - 1;
+    let position = clamp(e, vec3<f32>(0.0), vec3<f32>(1.0)) * f32(last);
+    let index = vec3<i32>(position);
+    let next = min(index + 1, vec3<i32>(last));
+    let low = vec3<f32>(
+        textureLoad(curve, vec2<i32>(index.r, 0), 0).r,
+        textureLoad(curve, vec2<i32>(index.g, 0), 0).g,
+        textureLoad(curve, vec2<i32>(index.b, 0), 0).b,
+    );
+    let high = vec3<f32>(
+        textureLoad(curve, vec2<i32>(next.r, 0), 0).r,
+        textureLoad(curve, vec2<i32>(next.g, 0), 0).g,
+        textureLoad(curve, vec2<i32>(next.b, 0), 0).b,
+    );
+    return mix(low, high, position - vec3<f32>(index));
+}
+
 @fragment
 fn fs(in: VsOut) -> @location(0) vec4<f32> {
-    let texel = textureLoad(src, vec2<i32>(in.pos.xy), 0);
+    let texel = vec4<f32>(textureLoad(src, vec2<i32>(in.pos.xy), 0)) * params.scale;
     var rgb: vec3<f32>;
     switch params.transfer {
         case 0u: {
@@ -63,9 +84,13 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
         case 3u: {
             rgb = hlg_to_nits(texel.rgb) / params.reference_white;
         }
+        case 4u: {
+            rgb = apply_curve(texel.rgb);
+        }
         default: {
             rgb = texel.rgb;
         }
     }
-    return vec4<f32>(params.gamut * rgb, texel.a);
+    let coverage = select(texel.a, 1.0, params.premultiplied == 1u);
+    return vec4<f32>(params.gamut * rgb * coverage, texel.a);
 }

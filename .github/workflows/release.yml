@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/check.yml
+
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: appimage, build: pkg/appimage/build-appimage.sh, systems: "ubuntu:22.04 debian:13 fedora:latest" }
+          - { name: deb-debian12, build: "pkg/deb/build-deb.sh debian:12", systems: "debian:12" }
+          - { name: deb-debian13, build: "pkg/deb/build-deb.sh debian:13", systems: "debian:13" }
+          - { name: deb-ubuntu24.04, build: "pkg/deb/build-deb.sh ubuntu:24.04", systems: "ubuntu:24.04 ubuntu:26.04" }
+          - { name: rpm, build: pkg/rpm/build-rpm.sh, systems: "fedora:latest" }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: ${{ matrix.build }}
+      - name: Install and start
+        run: pkg/try.sh ${{ matrix.systems }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: target/packages/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          [ "$TAG" = "v$version" ] || { echo "::error::the tag is $TAG but Cargo.toml says $version"; exit 1; }
+          kind=()
+          [[ "$version" == *-* ]] && kind=(--prerelease)
+          notes=(--generate-notes)
+          [ -f "pkg/notes/$TAG.md" ] && notes=(--notes-file "$PWD/pkg/notes/$TAG.md")
+          cd dist
+          for file in *~*; do
+            [ -e "$file" ] && mv -- "$file" "${file//\~/-}"
+          done
+          sha256sum -- * > SHA256SUMS
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "zestview $version" "${kind[@]}" "${notes[@]}"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber -- *

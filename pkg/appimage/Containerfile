@@ -1,0 +1,23 @@
+ARG BASE=ubuntu:22.04
+FROM ${BASE}
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential pkg-config curl ca-certificates git file librsvg2-bin xz-utils \
+        cmake libaom-dev libde265-dev \
+        libwayland-client0 libx11-xcb1 libxcb-xkb1 libxcursor1 libxfixes3 libxi6 libxkbcommon0 libxkbcommon-x11-0 libxrender1 \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable \
+    && chmod -R a+rwX /opt/cargo /opt/rustup
+
+RUN set -e; cd /opt; \
+    curl -fsSLo appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage; \
+    chmod +x appimagetool.AppImage; \
+    ./appimagetool.AppImage --appimage-extract >/dev/null; \
+    mv squashfs-root appimagetool; \
+    rm appimagetool.AppImage; \
+    ln -s /opt/appimagetool/AppRun /usr/local/bin/appimagetool; \
+    curl -fsSLo runtime-x86_64 https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64; \
+    chmod -R a+rX /opt/appimagetool /opt/runtime-x86_64

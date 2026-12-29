@@ -4,12 +4,6 @@ version := `grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)"/\1/'`
 current:
     @echo "{{version}}"
 
-[doc("Bump version: just bump 0.2.0")]
-bump new_version:
-    sed -i '0,/^version = ".*"/s//version = "{{new_version}}"/' Cargo.toml
-    cargo update --workspace
-    @echo "Bumped to {{new_version}}"
-
 [doc("Run all tests")]
 test:
     cargo test --workspace
@@ -39,15 +33,18 @@ uninstall:
     -sudo update-desktop-database -q /usr/share/applications
     @echo "Uninstalled"
 
-[doc("Bump, commit, tag, and push. Optional message: just release 0.2.0 \"animated images\"")]
-release new_version msg="":
-    just bump {{new_version}}
-    git add Cargo.toml Cargo.lock
-    if git diff --cached --quiet; then \
-        echo "Version bump already committed; continuing release"; \
-    else \
-        git commit -m "v{{new_version}}{{ if msg != "" { ": " + msg } else { "" } }}"; \
-    fi
-    git tag -a "v{{new_version}}" -m "v{{new_version}}{{ if msg != "" { ": " + msg } else { "" } }}"
-    git push && git push --tags
-    gh release create "v{{new_version}}" --generate-notes
+[doc("Build the packages for every distribution in containers: target/packages")]
+packages:
+    pkg/build-all.sh
+
+[doc("Release a version. GitHub builds the packages: just release [--alpha | --beta] [VERSION] [--dry-run]")]
+release *args:
+    @pkg/release.sh {{ args }}
+
+[doc("Upload the released version to the Ubuntu PPA: just ppa [--rev N] [--no-upload] [--dry-run]")]
+ppa *args:
+    @pkg/deb/release-ppa.sh {{ args }}
+
+[doc("Push the released version to the AUR. just release does it for stable versions once the package is there: just aur [--build] [--no-push]")]
+aur *args:
+    @pkg/arch/release-aur.sh {{ args }}

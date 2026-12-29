@@ -1,0 +1,38 @@
+Source: zestview
+Section: graphics
+Priority: optional
+Maintainer: lemonxah <1177450+lemonxah@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ rustc (>= 1.97) | rustc-1.97,
+ cargo (>= 1.97) | cargo-1.97,
+ build-essential,
+ cmake,
+ libdav1d-dev,
+ libde265-dev,
+ pkg-config,
+Standards-Version: 4.7.0
+Homepage: https://github.com/lemonxah/zestview
+Rules-Requires-Root: no
+
+Package: zestview
+Architecture: amd64
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ libegl1,
+ libvulkan1,
+ libwayland-client0,
+ libx11-6,
+ libx11-xcb1,
+ libxcursor1,
+ libxi6,
+ libxkbcommon-x11-0,
+ libxkbcommon0,
+ mesa-vulkan-drivers | libgl1-mesa-dri,
+Recommends:
+ xdg-desktop-portal,
+Description: Image viewer with HDR output
+ Shows PNG, JPEG, GIF, WebP, TIFF, OpenEXR, SVG, HEIC, AVIF, JPEG XL, PSD,
+ camera RAW and other images, plays animations, and shows HDR images on HDR
+ screens.
